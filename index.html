@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>目录(Eco-Sim Edition)</title>
+    <style>
+        :root {
+            --bg-color: #f0f2f5; --book-bg: #ffffff;
+            --tech-blue: #0a44ff; --tech-blue-light: rgba(10, 68, 255, 0.08);
+            --tech-blue-mid: rgba(10, 68, 255, 0.2);
+            --text-main: #1a1a24; --grid-color: #d1d5db;
+            --accent-green: #10b981; --accent-warn: #f59e0b; --accent-danger: #ef4444;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg-color); color: var(--text-main);
+            font-family: 'Courier New', Courier, monospace;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; margin: 0; overflow: hidden;
+            background-image: 
+                radial-gradient(circle at 15% 20%, rgba(10,68,255,0.04) 0%, transparent 40%),
+                radial-gradient(circle at 85% 80%, rgba(10,68,255,0.04) 0%, transparent 40%),
+                linear-gradient(var(--grid-color) 1px, transparent 1px), 
+                linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 20px 20px, 20px 20px;
+        }
+
+        .deco-block { position: fixed; background: var(--tech-blue); pointer-events: none; z-index: 0; }
+        .deco-block:nth-child(1) { top: 10%; right: 4%; width: 20px; height: 20px; opacity: 0.8; box-shadow: 0 0 15px var(--tech-blue); }
+        .deco-block:nth-child(2) { bottom: 12%; left: 3%; width: 40px; height: 10px; opacity: 0.5; }
+        .deco-block:nth-child(3) { top: 50%; right: 2%; width: 8px; height: 60px; opacity: 0.4; }
+
+        .perspective-container { perspective: 2000px; width: 95vw; max-width: 1400px; height: 90vh; position: relative; z-index: 1; }
+        
+        .book { 
+            width: 100%; height: 100%; display: flex; background: var(--book-bg); 
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.15), 0 0 0 1px rgba(10,68,255,0.3);
+            position: relative; border-radius: 4px;
+        }
+        
+        /* 封面 */
+        .cover { 
+            position: absolute; top: 0; left: 0; width: 50%; height: 100%; 
+            background: #fff; border: 2px solid var(--tech-blue); 
+            border-right: 1px dashed var(--tech-blue); z-index: 100; 
+            transform-origin: left center; transform-style: preserve-3d;
+            transition: transform 1.6s cubic-bezier(0.645, 0.045, 0.355, 1), opacity 1.2s 0.6s, box-shadow 1s; 
+            display: flex; flex-direction: column; justify-content: center; align-items: center; 
+            cursor: pointer; overflow: hidden; box-shadow: inset -20px 0 30px rgba(0,0,0,0.03);
+        }
+        .cover::before {
+            content: ''; position: absolute; inset: 0;
+            background: linear-gradient(45deg, transparent 48%, rgba(10,68,255,0.03) 49%, rgba(10,68,255,0.03) 51%, transparent 52%);
+            background-size: 20px 20px; pointer-events: none;
+        }
+        .cover:hover { background: #fafbfc; box-shadow: inset -20px 0 30px rgba(0,0,0,0.05), 0 0 20px rgba(10,68,255,0.1); }
+        .cover.open { transform: rotateY(-160deg); opacity: 0; pointer-events: none; }
+        
+        .cover-title { 
+            color: var(--tech-blue); font-size: 2rem; letter-spacing: 4px;
+            border: 3px solid var(--tech-blue); padding: 25px 40px; margin-bottom: 20px; 
+            background: rgba(10,68,255,0.05); position: relative; font-weight: bold;
+            box-shadow: 6px 6px 0 var(--tech-blue-light);
+        }
+        .cover-title::before, .cover-title::after { content: '＋'; position: absolute; font-size: 1.2rem; color: var(--tech-blue); }
+        .cover-title::before { top: -10px; left: -10px; } .cover-title::after { bottom: -10px; right: -10px; }
+        .cover-ascii { font-size: 11px; line-height: 11px; color: var(--tech-blue); opacity: 0.7; white-space: pre; margin-top: 30px; letter-spacing: 1px; font-weight: bold; text-align: center;}
+        .cover-hint { margin-top: 50px; font-size: 0.9rem; color: var(--tech-blue); font-weight: bold; animation: blink 1.2s ease-in-out infinite; background: var(--tech-blue-light); padding: 5px 15px;}
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+
+        .book::after { 
+            content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 60px; margin-left: -30px; 
+            background: linear-gradient(to right, transparent 0%, rgba(0,0,0,0.03) 40%, rgba(0,0,0,0.08) 50%, rgba(0,0,0,0.03) 60%, transparent 100%); 
+            pointer-events: none; z-index: 50;
+        }
+
+        .page { flex: 1; padding: 22px; display: flex; flex-direction: column; position: relative; }
+        .left-page { border-right: 1px solid rgba(10,68,255,0.15); max-width: 42%; padding-right: 30px; background: #fff; z-index: 2;}
+        .right-page { padding: 0; position: relative; overflow: hidden; background: #e8e8e8; }
+
+        .scanline {
+            position: absolute; top: 0; left: 0; width: 100%; height: 80px;
+            background: linear-gradient(to bottom, transparent, rgba(10,68,255,0.15), transparent);
+            animation: scan 6s linear infinite; pointer-events: none; z-index: 15;
+        }
+        @keyframes scan { 0% { transform: translateY(-100px); } 100% { transform: translateY(1200px); } }
+        .right-page-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 10; box-shadow: inset 0 0 60px rgba(0,0,0,0.15); border: 1px solid rgba(10,68,255,0.1); }
+
+        h1 { color: var(--tech-blue); font-size: 1.1rem; border-bottom: 2px solid var(--tech-blue); padding-bottom: 8px; margin-top: 0; margin-bottom: 12px; letter-spacing: 1px; text-shadow: 0 0 10px rgba(10,68,255,0.2); }
+        
+        .controls { display: flex; flex-direction: column; gap: 8px;}
+        .control-group { padding: 6px 0; border-bottom: 1px dotted rgba(10,68,255,0.2); }
+        .control-group label { font-weight: bold; font-size: 0.75rem; color: var(--tech-blue); display: block; margin-bottom: 4px; }
+
+        select.region-select { width: 100%; padding: 6px 10px; background: var(--tech-blue-light); color: var(--tech-blue); border: 1px solid var(--tech-blue-mid); font-family: inherit; font-weight: bold; cursor: pointer; font-size: 0.75rem; outline: none; transition: 0.3s; }
+        select.region-select:hover { border-color: var(--tech-blue); }
+
+        button { background: transparent; color: var(--text-main); border: 1px solid var(--grid-color); padding: 4px 8px; margin: 3px 3px 0 0; cursor: pointer; font-family: inherit; font-size: 0.7rem; transition: all 0.2s; border-radius: 2px; font-weight: bold; }
+        button:hover { border-color: var(--tech-blue); color: var(--tech-blue); background: var(--tech-blue-light); }
+        button.active { background: var(--tech-blue); color: #fff; border-color: var(--tech-blue); box-shadow: 0 4px 8px rgba(10,68,255,0.3); }
+
+        .cost-tag { font-size: 0.6rem; opacity: 0.8; margin-left: 2px; }
+
+        .info-box { flex: 1; border: 1px solid var(--tech-blue-mid); background: #fafbfc; padding: 12px; margin-top: 10px; font-size: 0.75rem; line-height: 1.6; display: flex; flex-direction: column; box-shadow: inset 0 0 20px rgba(10,68,255,0.02); overflow: hidden;}
+        .info-title { background: var(--tech-blue); color: #fff; display: inline-block; padding: 2px 8px; margin-bottom: 8px; font-weight: bold; font-size: 0.7rem; align-self: flex-start;}
+        .typewriter { flex: 1; color: #333; overflow-y: auto; padding-right: 5px; }
+        .cursor { display: inline-block; width: 6px; height: 12px; background: var(--tech-blue); animation: blink 1s step-end infinite; vertical-align: middle; margin-left: 2px; }
+
+        .eco-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--tech-blue-mid); }
+        .stat-item { font-size: 0.7rem; padding: 4px 6px; background: #fff; border: 1px solid var(--grid-color); display: flex; justify-content: space-between; font-weight: bold; border-radius: 2px;}
+        .stat-item .stat-val { color: var(--tech-blue); }
+        .stat-item.highlight .stat-val { color: var(--accent-green); }
+        .stat-item.danger .stat-val { color: var(--accent-danger); animation: shake 0.5s infinite; }
+        @keyframes shake { 0%,100%{transform:translateX(0);} 25%{transform:translateX(-1px);} 75%{transform:translateX(1px);} }
+
+        canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1;}
+        canvas.cursor-inspect { cursor: crosshair; } canvas.cursor-pointer { cursor: crosshair; }
+
+        .page-number { position: absolute; bottom: 12px; color: var(--tech-blue); font-size: 0.7rem; font-weight: bold; z-index: 20; opacity: 0.6;}
+        .page-number.left { left: 50%; transform: translateX(-50%); }
+        .page-number.right { left: 50%; transform: translateX(-50%); text-shadow: 1px 1px 0 #fff; }
+
+        .hud-overlay { position: absolute; top: 15px; right: 15px; z-index: 20; display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; }
+        .hud-tag { background: var(--tech-blue); color: #fff; font-size: 0.7rem; font-weight: bold; padding: 3px 8px; margin-bottom: 5px; border: 1px solid rgba(255,255,255,0.5); box-shadow: 2px 2px 0 rgba(0,0,0,0.1); backdrop-filter: blur(4px); }
+        .hud-data { font-family: monospace; opacity: 0.8; font-size: 0.7rem; margin-top: 5px; background: rgba(255,255,255,0.8); padding: 2px 5px;}
+
+        .modal-overlay { position: fixed; inset: 0; background: rgba(240, 242, 245, 0.8); backdrop-filter: blur(8px); display: flex; justify-content: center; align-items: center; z-index: 1000; opacity: 0; pointer-events: none; transition: 0.3s; }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .modal-window { background: #fff; width: 720px; max-width: 90vw; max-height: 85vh; border: 1px solid var(--tech-blue); box-shadow: 0 20px 50px rgba(10,68,255,0.15), 0 0 0 4px var(--tech-blue-light); display: flex; flex-direction: column; transform: scale(0.95); transition: 0.3s; }
+        .modal-overlay.active .modal-window { transform: scale(1); }
+        .modal-header { background: var(--tech-blue); color: #fff; padding: 10px 18px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem;}
+        .modal-close { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.5); margin: 0; padding: 3px 10px; cursor: pointer;}
+        .modal-close:hover { background: #fff; color: var(--tech-blue); }
+        .modal-content { display: flex; padding: 25px; gap: 25px; overflow-y: auto;}
+        .modal-image-box { flex: 0 0 200px; height: 200px; border: 1px dashed var(--tech-blue); display: flex; justify-content: center; align-items: center; background: radial-gradient(circle, var(--tech-blue-light) 0%, transparent 80%); position: sticky; top: 0;}
+        .ascii-art { font-size: 13px; line-height: 13px; color: var(--tech-blue); white-space: pre; font-weight: bold; text-shadow: 0 0 5px var(--tech-blue-light);}
+        .modal-text { flex: 1; }
+        .modal-text h2 { color: var(--tech-blue); margin-top: 0; border-bottom: 2px solid var(--tech-blue-light); padding-bottom: 8px; font-size: 1.2rem;}
+        .modal-text p { font-size: 0.85rem; line-height: 1.7; color: #333; white-space: pre-wrap; margin-bottom: 10px;}
+        .tag-pill { display: inline-block; background: var(--tech-blue-light); color: var(--tech-blue); padding: 2px 6px; font-size: 0.65rem; border: 1px solid var(--tech-blue-mid); margin-right: 5px; margin-bottom: 8px;}
+
+        .float-tip { position: absolute; background: rgba(10,68,255,0.9); color: #fff; padding: 4px 10px; font-size: 0.7rem; pointer-events: none; font-weight: bold; opacity: 0; transition: opacity 0.15s; z-index: 200; white-space: nowrap; border-radius: 2px; backdrop-filter: blur(4px);}
+        .float-tip.show { opacity: 1; }
+    </style>
+</head>
+<body>
+    <div class="deco-block"></div><div class="deco-block"></div><div class="deco-block"></div>
+
+    <div class="perspective-container">
+        <div class="book">
+            <div class="cover" id="cover">
+                <div class="cover-title">三北数字生态库</div>
+                <p style="color: var(--tech-blue); font-size: 0.9rem; letter-spacing: 3px; font-weight: bold;">[ SATELLITE LINK EDITION ]</p>
+                <div class="cover-ascii">
+     .  *  .  . *       *    .
+   *   ╔══════════════════╗  . 
+ .     ║ ECOLOGY SIM INIT ║    *
+   *   ║ SYSTEM READY...  ║  .
+       ╚══════════════════╝    
+  . *    .     *  .      .   *</div>
+                <div class="cover-hint">> CLICK TO INITIALIZE <</div>
+            </div>
+
+            <!-- 左页 -->
+            <div class="page left-page">
+                <h1>[ 核心控制台 ]</h1>
+                <div class="controls">
+                    <div class="control-group">
+                        <label>>_ 目标治理区域 [REGION]:</label>
+                        <select class="region-select" id="regionSelect">
+                            <option value="keerqin">01: 科尔沁沙地 (Horqin)</option>
+                            <option value="maowusu">02: 毛乌素沙地 (Mu Us)</option>
+                            <option value="hunshandake">03: 浑善达克沙地 (Hunshandake)</option>
+                            <option value="hexi">04: 河西走廊 (Hexi Corridor)</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label>>_ 季节渲染 [SEASON]:</label>
+                        <button class="season-btn active" data-season="spring">春季 SPR</button>
+                        <button class="season-btn" data-season="summer">夏季 SUM</button>
+                        <button class="season-btn" data-season="autumn">秋季 AUT</button>
+                        <button class="season-btn" data-season="winter">冬季 WIN</button>
+                    </div>
+                    <div class="control-group">
+                        <label>>_ 气候干预 [WEATHER]:</label>
+                        <button class="weather-btn active" data-weather="clear">晴朗 CLEAR</button>
+                        <button class="weather-btn" data-weather="rain">人工降雨 RAIN</button>
+                        <button class="weather-btn" data-weather="sandstorm">沙尘暴 STORM <span style="color:var(--accent-warn);">!</span></button>
+                        <button class="weather-btn" data-weather="blizzard">暴雪 BLIZZARD <span style="color:var(--accent-danger);">!</span></button>
+                    </div>
+                    <div class="control-group">
+                        <label>>_ 执行模块 [ACTION]:</label>
+                        <button class="action-btn active" data-action="inspect">调查 INSPECT</button>
+                        <button class="action-btn" data-action="plant_grass">种草 GRASS <span class="cost-tag">-15₮</span></button>
+                        <button class="action-btn" data-action="plant_tree">植树 TREE <span class="cost-tag">-40₮</span></button>
+                        <button class="action-btn" data-action="fence">全息防护罩 FENCE <span class="cost-tag">-80₮</span></button>
+                    </div>
+                </div>
+
+                <div class="info-box">
+                    <div class="info-title">SYSTEM_LOG</div>
+                    <div class="typewriter" id="infoContent">等待链路接入...</div><span class="cursor"></span>
+                    
+                    <div class="eco-stats">
+                        <div class="stat-item highlight"><span>生态资金</span><span class="stat-val" id="statFunds">200 ₮</span></div>
+                        <div class="stat-item"><span>植被覆盖</span><span class="stat-val" id="statVeg">0%</span></div>
+                        <div class="stat-item danger"><span>沙化威胁</span><span class="stat-val" id="statSand">HIGH</span></div>
+                        <div class="stat-item"><span>种群数量</span><span class="stat-val" id="statPop">0</span></div>
+                    </div>
+                </div>
+                <div class="page-number left">[ PAGE 01 / CONTROL PANEL ]</div>
+            </div>
+
+            <!-- 右页 -->
+            <div class="page right-page">
+                <canvas id="ecoCanvas" class="cursor-inspect"></canvas>
+                <div class="scanline"></div>
+                <div class="right-page-overlay"></div>
+                
+                <div class="hud-overlay">
+                    <div class="hud-tag" id="hudRegion">TARGET: 科尔沁</div>
+                    <div class="hud-tag" style="background:rgba(255,255,255,0.9); color:var(--tech-blue);" id="hudSeason">SEASON: SPRING</div>
+                    <div class="hud-data" id="hudCoords">LAT: -- LON: --</div>
+                </div>
+                <div class="page-number right">[ PAGE 02 / SATELLITE MAP ]</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="float-tip" id="floatTip"></div>
+    
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal-window">
+            <div class="modal-header">
+                <span>> ENTITY_DATA_EXTRACTION</span>
+                <button class="modal-close" id="closeModal">× CLOSE</button>
+            </div>
+            <div class="modal-content">
+                <div class="modal-image-box"><div class="ascii-art" id="modalImage"></div></div>
+                <div class="modal-text">
+                    <h2 id="modalTitle">实体名称</h2>
+                    <div id="modalTags"></div>
+                    <p id="modalDesc">数据描述加载中...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ======= 数据源 (全面扩充) =======
+        const regionDB = {
+            keerqin: { grass: ['yangcao', 'bingcao'], tree: ['zhangzisong'], animal: ['menggutu', 'shahu', 'dabao'], desc: '科尔沁沙地：曾是水草丰美的草原，现呈现黄绿相间的沙地草原地貌。治沙重点在于恢复天然植被与建立防风阻沙林。' },
+            maowusu: { grass: ['yangchai', 'youhao'], tree: ['shaliu', 'ningtiao'], animal: ['caoyuantu', 'chihu'], desc: '毛乌素沙地：治沙奇迹的代表地。标志性的草方格沙障与连片的灌木林已将这片曾经的“人造沙漠”重新染绿。' },
+            hunshandake: { grass: ['yangcao'], tree: ['shaji', 'huangliu'], animal: ['shahu', 'caoyuandiao'], desc: '浑善达克沙地：著名的有水沙地，沙丘间点缀着独特的湖淖（湖泊）与绿洲，生态系统脆弱但具有极高恢复潜力。' },
+            hexi: { grass: ['roucongrong', 'suosuo_young'], tree: ['zhangzisong', 'suosuo'], animal: ['eheuling', 'tusun'], desc: '河西走廊：连接中原与西域的咽喉。苍凉的戈壁滩与顽强的梭梭林带共同构筑了抵御风沙南下的绿色长城。' }
+        };
+
+        const wikiDB = {
+            // 草本
+            yangcao: { type:'grass', title: "羊草 (Leymus chinensis)", tags: ['禾本科', '优质牧草', '固沙先锋'], detail: "具有强大的地下根茎网络，能够像网一样牢牢锁住沙土。作为三北防护林草地生态恢复的先锋物种，它极度耐旱耐寒，且蛋白质含量高，是牛羊等食草动物极佳的天然饲料。当植被覆盖率提升时，大面积的羊草甸是生态良性循环的重要标志。", ascii: "  \\|/ \n  -|- \n  /|\\ " },
+            bingcao: { type:'grass', title: "冰草 (Agropyron cristatum)", tags: ['禾本科', '耐寒', '水土保持'], detail: "多年生旱生禾草，因其能在极度干旱和贫瘠的沙地率先扎根而得名。它的须根系极为密集，能有效固定流沙并改良土壤结构。在荒漠化早期治理中，冰草常被用作建立人工草地的首选植物。", ascii: "  \\|/ \n  \\|/ " },
+            yangchai: { type:'grass', title: "杨柴 (Hedysarum laeve)", tags: ['豆科', '固氮', '抗风蚀'], detail: "半灌木状草本植物，抗风蚀、耐沙埋。其发达的主根和侧根不仅能稳固流动沙丘，还能通过根瘤菌固定空气中的氮气，从而提高沙地土壤的肥力，为其他植物的生长创造条件。", ascii: "  \\|/ \n   |  " },
+            youhao: { type:'grass', title: "油蒿 (Artemisia ordosica)", tags: ['菊科', '半灌木', '极度耐旱'], detail: "毛乌素沙地的“定海神针”。它散发着特殊的清香气味，叶片退化细小以减少水分蒸发。油蒿群落能显著降低地表风速，阻挡流沙移动，是沙地向干草原演替过程中的关键建群种。", ascii: "  .:. \n  \\|/ " },
+            roucongrong: { type:'grass', title: "肉苁蓉 (Cistanche deserticola)", tags: ['列当科', '寄生植物', '药用'], detail: "名贵的沙地寄生植物，素有“沙漠人参”之美誉。它自身不能进行光合作用，主要寄生在梭梭等沙漠树木的根部。肉苁蓉的存在证明了地下生态网的复杂与完整，也是当地重要的经济作物。", ascii: "  {X} \n  {x} " },
+            suosuo_young: { type:'grass', title: "幼年梭梭 (Haloxylon sprout)", tags: ['苋科', '幼苗', '深根系'], detail: "梭梭的幼苗期。在干旱的荒漠中，幼年梭梭必须在短暂的湿润期内拼命向下扎根，根系生长速度远超地上部分。只有当主根触及地下深层水分时，它才能真正存活并长成“沙漠之王”。", ascii: "  \\/ \n  /\\ " },
+            // 木本
+            zhangzisong: { type:'tree', title: "樟子松 (Pinus sylvestris)", tags: ['松科', '常绿乔木', '防风固沙'], detail: "抗寒常绿防风林带的主力军。即使在严冬，它也能保持盎然绿意。樟子松耐贫瘠、生长快，其高大的树冠能有效削减风力，大面积的樟子松林构筑了三北工程中最坚实的绿色生态屏障。", ascii: "   /\\ \n  /xx\\\n   || " },
+            shaliu: { type:'tree', title: "沙柳 (Salix psammophila)", tags: ['杨柳科', '灌木', '平茬复壮'], detail: "沙漠里的“生命之树”。具有“平茬复壮”的奇特属性——越砍越旺，如果不砍反而会枯死。其纵横交错的根系是稳固沙丘的天然钢筋，修剪下来的枝条还可作为优质的生物质能源或沙障材料。", ascii: "  \\|/ \n  ||| " },
+            ningtiao: { type:'tree', title: "柠条 (Caragana korshinskii)", tags: ['豆科', '灌木', '水土保持'], detail: "生命力极其顽强的固沙灌木。柠条的根系极深，可达地下数米，能在地表极端干旱时存活。它不仅能防风固沙，其嫩枝叶也是灾荒年牛羊的救命草，同时具备固氮改良土壤的作用。", ascii: "  oOo \n  \\|/ " },
+            shaji: { type:'tree', title: "沙棘 (Hippophae rhamnoides)", tags: ['胡颓子科', '灌木', '经济林'], detail: "生态与经济双赢的奇迹树种。沙棘极度耐旱、耐盐碱，能在贫瘠土地上迅速蔓延成林。其金黄色的果实富含维生素C及多种营养物质，为干旱地区带来了显著的经济收益，调动了民间治沙积极性。", ascii: "  .o. \n  \\|/ " },
+            huangliu: { type:'tree', title: "黄柳 (Salix gordejevii)", tags: ['杨柳科', '先锋树种', '特有种'], detail: "浑善达克沙地特有的先锋固沙树种。树皮常呈明亮的黄绿色，枝条柔韧抗风，不怕沙埋。黄柳的枝条一旦被沙子掩埋，就能迅速生出不定根，将流动的沙丘牢牢锁死。", ascii: "  \\// \n  //\\ " },
+            suosuo: { type:'tree', title: "梭梭 (Haloxylon ammodendron)", tags: ['苋科', '小乔木', '沙漠之王'], detail: "当之无愧的“沙漠植被之王”。一棵成年的梭梭树，其庞大的根系能够固定高达10平方米的沙土。它的枝干坚硬如铁，叶片退化为鳞片状，能在年降水量不足50毫米的极端干旱环境中屹立不倒。", ascii: "  \\/ \n  /\\ \n  || " },
+            // 动物
+            menggutu: { type:'animal', title: "蒙古兔 (Lepus tolai)", tags: ['哺乳纲', '兔形目', '初级消费者'], detail: "荒漠和半荒漠生态系统食物链的重要基础。奔跑速度极快，听觉极其灵敏。蒙古兔的繁衍生息不仅依赖于灌丛和草甸的隐蔽，也为狐狸、猛禽等高级捕食者提供了充足的食物来源。", ascii: " (\\(\\ \n ( -.-)" },
+            caoyuantu: { type:'animal', title: "塔里木兔 (Lepus yarkandensis)", tags: ['哺乳纲', '兔形目', '特有种'], detail: "毛色与沙土环境完美融合的荒漠精灵。它们依靠低矮的灌木丛进行隐蔽觅食。随着治沙工程推进，灌木林的增加为它们提供了更安全的避难所，种群数量也随之稳步回升。", ascii: " /)_/) \n ( . .) " },
+            shahu: { type:'animal', title: "沙狐 (Vulpes corsac)", tags: ['哺乳纲', '食肉目', '控鼠能手'], detail: "体型小巧的沙漠捕猎者，拥有较大的耳朵以帮助散热并搜寻猎物。沙狐主要以沙鼠、跳鼠等小型啮齿类为食，在控制草原鼠害、维护生态平衡方面扮演着不可替代的角色。", ascii: " /\\_/\\ \n ( o.o ) " },
+            chihu: { type:'animal', title: "赤狐 (Vulpes vulpes)", tags: ['哺乳纲', '食肉目', '顶级捕食者'], detail: "适应力极强的中型食肉动物。毛色艳丽，生性狡黠。在恢复后的沙地绿洲中，赤狐处于食物链的上层。它们的出没标志着该地区的生态食物网已经具备了相当的复杂性和稳定性。", ascii: " /\\_/\\ \n ( ōō )" },
+            eheuling: { type:'animal', title: "鹅喉羚 (Gazella subgutturosa)", tags: ['哺乳纲', '偶蹄目', '国家二级保护'], detail: "河西走廊及西北荒漠带的典型有蹄类动物，因雄性在发情期喉部肿大如鹅颈而得名。它们体态轻盈，能在荒漠戈壁中以极快的速度穿梭。优良的草甸覆盖是它们种群恢复的关键。", ascii: "  // \n ( '') " },
+            tusun: { type:'animal', title: "兔狲 (Otocolobus manul)", tags: ['哺乳纲', '食肉目', '岩地隐者'], detail: "栖息于荒漠与戈壁的猫科动物。体态圆润、毛发极为浓密，使其能抵御西北严寒。它是岩石与低矮灌丛间的完美隐藏者，擅长伏击鼠兔。由于形象憨态可掬，近年来备受关注。", ascii: " /\\_/\\ \n ( =^= )" },
+            dabao: { type:'animal', title: "大鸨 (Otis tarda)", tags: ['鸟纲', '鸨形目', '易危物种'], detail: "世界上最重能飞行的鸟类之一，步态优雅。它们喜欢开阔的草原和半荒漠地带。大鸨起飞需要助跑，对环境的干扰非常敏感。良好的生态恢复和静谧的栖息地是留住这些“草原隐士”的前提。", ascii: " =(OO)= \n  /||\\ " },
+            caoyuandiao: { type:'animal', title: "草原雕 (Aquila nipalensis)", tags: ['鸟纲', '鹰形目', '天空霸主'], detail: "荒漠与草原上空的顶级掠食者。拥有极佳的视力和强壮的利爪，能在高空盘旋时锁定地面的猎物。当草原雕在你的林地上空频繁盘旋，意味着下方的生物多样性已经非常丰富。", ascii: " \\\\ // \n  (OO) " }
+        };
+
+        const COSTS = { plant_grass: 15, plant_tree: 40, fence: 80 };
+        const state = { 
+            region: 'keerqin', season: 'spring', weather: 'clear', action: 'inspect', 
+            entities: [], fences: [], particles: [], frame: 0, funds: 250 
+        };
+
+        const canvas = document.getElementById('ecoCanvas'); const ctx = canvas.getContext('2d');
+        const mapCanvas = document.createElement('canvas'); const mCtx = mapCanvas.getContext('2d');
+
+        function resizeCanvas() { 
+            canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; 
+            mapCanvas.width = canvas.width; mapCanvas.height = canvas.height;
+            generateSatelliteMap(); 
+        }
+        window.addEventListener('resize', resizeCanvas); 
+
+        // 打字机系统日志
+        function systemLog(text) {
+            const el = document.getElementById('infoContent');
+            el.innerHTML += (el.innerHTML === '等待链路接入...' ? '' : '<br><br><span style="color:var(--grid-color);">---</span><br>') + text.replace(/\n/g, '<br>');
+            el.scrollTop = el.scrollHeight;
+        }
+
+        function drawCross(context, x, y, size, color, weight = 1.5) {
+            context.strokeStyle = color; context.lineWidth = weight; context.beginPath();
+            context.moveTo(x - size/2, y - size/2); context.lineTo(x + size/2, y + size/2);
+            context.moveTo(x + size/2, y - size/2); context.lineTo(x - size/2, y + size/2); context.stroke();
+        }
+        function drawBlock(context, x, y, size, color, alpha = 1) {
+            context.globalAlpha = alpha; context.fillStyle = color; context.fillRect(x - size/2, y - size/2, size, size); context.globalAlpha = 1;
+        }
+
+        // 生成地图纹理 (加入四季调色板)
+        function generateSatelliteMap() {
+            if(mapCanvas.width === 0) return;
+            mCtx.clearRect(0, 0, mapCanvas.width, mapCanvas.height);
+            let step = 12; 
+            const palettes = {
+                keerqin: {
+                    spring: ['#dfd6c0', '#c8d4b4', '#b0c098'], summer: ['#d0c6a8', '#a8c490', '#88a868'],
+                    autumn: ['#dfd1ae', '#d0c888', '#b8a860'], winter: ['#ece8df', '#e0e4e8', '#c8d0d8']
+                },
+                maowusu: {
+                    spring: ['#dfc498', '#d0c490', '#b8c080'], summer: ['#d5b682', '#c0c878', '#a0b060'],
+                    autumn: ['#e2c89f', '#c8b470', '#b09858'], winter: ['#e8e2d8', '#dadada', '#c4c8cc']
+                },
+                hunshandake: {
+                    spring: ['#e8d4a8', '#a8c4c8', '#88b8c0'], summer: ['#e0c898', '#90bac0', '#68a0b0'],
+                    autumn: ['#e4cc9c', '#a8b4b8', '#8898a0'], winter: ['#eceae4', '#c8d4dc', '#b8c4d0']
+                },
+                hexi: {
+                    spring: ['#d0b490', '#c0a480', '#a88868'], summer: ['#c4a880', '#b09870', '#987850'],
+                    autumn: ['#c8ae88', '#b8a078', '#a08460'], winter: ['#e0d8d0', '#d0c8c0', '#b8b0a8']
+                }
+            };
+            let colors = palettes[state.region][state.season];
+            mCtx.fillStyle = colors[0]; mCtx.fillRect(0, 0, mapCanvas.width, mapCanvas.height);
+
+            for(let x = 0; x < mapCanvas.width; x += step) {
+                for(let y = 0; y < mapCanvas.height; y += step) {
+                    let val = Math.sin(x*0.02)*Math.cos(y*0.02) + Math.sin((x+y)*0.015)*0.6;
+                    if(Math.random() > 0.7) drawCross(mCtx, x, y, 4, 'rgba(0,0,0,0.03)', 1);
+
+                    if (state.region === 'keerqin' && val > 0.4) drawBlock(mCtx, x, y, step, colors[1], 0.5);
+                    else if (state.region === 'maowusu') {
+                        if (x % (step*4) === 0 || y % (step*4) === 0) { if (Math.random() > 0.2) drawCross(mCtx, x, y, step, colors[1], 1); }
+                        if (val > 0.6) drawBlock(mCtx, x, y, step, colors[2], 0.4);
+                    } 
+                    else if (state.region === 'hunshandake') {
+                        let lake = Math.sin(x*0.03)*Math.sin(y*0.03) + Math.cos((x-y)*0.04);
+                        if (lake > 1.2) { 
+                            drawBlock(mCtx, x, y, step, state.season==='winter'?'#e0e8f0':colors[2], 0.8); 
+                            drawCross(mCtx, x, y, 4, '#fff', 1); 
+                        } else if (val > 0.7) drawBlock(mCtx, x, y, step, colors[1], 0.5);
+                    } 
+                    else if (state.region === 'hexi') {
+                        let gobi = Math.sin((x+y)*0.04) + Math.sin((x-y)*0.01);
+                        if (gobi > 0.7) drawBlock(mCtx, x, y, step, colors[1], 0.4); 
+                        if (gobi < -0.7) drawCross(mCtx, x, y, step*0.6, state.season==='winter'?'#d0d0d0':'#a08870', 2);
+                    }
+                }
+            }
+        }
+
+        class Plant {
+            constructor(x, y, category, isAdult = false) {
+                this.x = x; this.y = y; this.category = category; this.progress = isAdult ? 1 : 0.1;
+                this.maxHp = category === 'tree' ? 100 : 40; this.hp = this.maxHp;
+                const pool = regionDB[state.region][category];
+                this.speciesId = pool[Math.floor(Math.random() * pool.length)];
+                this.w = category === 'tree' ? 40 : 20; this.h = category === 'tree' ? 60 : 18; 
+                this.swayOffset = Math.random() * Math.PI * 2;
+            }
+            update() {
+                if (this.progress < 1) this.progress += 0.005; 
+                let isProtected = state.fences.some(f => Math.hypot(f.x - this.x, f.y - this.y) <= f.radius);
+                
+                // 沙尘暴和暴雪都会扣血
+                if ((state.weather === 'sandstorm' || state.weather === 'blizzard') && !isProtected) {
+                    this.hp -= (state.weather === 'blizzard' ? 0.2 : 0.15); 
+                } else if (state.weather === 'rain' || state.weather === 'clear') {
+                    if (this.hp < this.maxHp) this.hp += 0.2; 
+                }
+            }
+            draw() {
+                let curW = this.w * this.progress; let curH = this.h * this.progress;
+                let isStorm = (state.weather === 'sandstorm' || state.weather === 'blizzard');
+                let sway = Math.sin(state.frame * 0.05 + this.swayOffset) * (isStorm ? 4 : 0.5);
+                
+                let healthRatio = this.hp / this.maxHp;
+                
+                // 四季颜色逻辑
+                let mC, tC;
+                if (state.season === 'spring') { mC = '#4ade80'; tC = '#78350f'; }
+                else if (state.season === 'summer') { mC = '#10b981'; tC = '#451a03'; }
+                else if (state.season === 'autumn') { mC = '#d97706'; tC = '#451a03'; }
+                else { mC = '#9ca3af'; tC = '#4b5563'; } 
+
+                if (this.speciesId === 'zhangzisong') mC = state.season === 'winter' ? '#064e3b' : '#065f46';
+                if (healthRatio < 0.5) mC = '#b45309'; // 枯萎颜色
+
+                ctx.globalAlpha = Math.max(0.2, healthRatio);
+
+                let step = 4;
+                if (this.category === 'tree') {
+                    for(let i = -curW/8; i <= curW/8; i += step) { 
+                        for(let j = 0; j >= -curH*0.3; j -= step) drawCross(ctx, this.x + i + sway*(j/(-curH*0.3))*0.3, this.y + j, 3, tC, 1.5);
+                    }
+                    for(let i = -curW/2; i <= curW/2; i += step) {
+                        for(let j = -curH*0.3; j >= -curH; j -= step) {
+                            let ratio = (j - (-curH)) / (curH * 0.7);
+                            // 冬季落叶树木叶子变稀少
+                            let renderChance = state.season === 'winter' && this.speciesId !== 'zhangzisong' ? 0.8 : 0.2;
+                            if (Math.abs(i) <= curW * ratio / 2 && Math.random() > renderChance) {
+                                Math.random() > 0.6 ? drawBlock(ctx, this.x + i + sway*(1-ratio)*0.5, this.y + j, 3, mC, 0.8) 
+                                                    : drawCross(ctx, this.x + i + sway*(1-ratio)*0.5, this.y + j, 3, mC, 1.5);
+                            }
+                        }
+                    }
+                } else {
+                    for(let i = -curW/2; i <= curW/2; i += step) {
+                        for(let j = 0; j >= -curH; j -= step) {
+                            if (Math.abs(i) <= curW * (1 - Math.abs(j)/curH) / 2 && Math.random() > 0.2) {
+                                drawCross(ctx, this.x + i + sway*(Math.abs(j)/curH), this.y + j, 3, mC, 1.2);
+                            }
+                        }
+                    }
+                }
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        class Animal {
+            constructor() {
+                this.x = Math.random() * (canvas.width - 60) + 30; this.y = Math.random() * (canvas.height - 60) + 30;
+                const pool = regionDB[state.region].animal;
+                this.speciesId = pool[Math.floor(Math.random() * pool.length)];
+                this.isBird = ['dabao', 'caoyuandiao'].includes(this.speciesId);
+                this.size = this.isBird ? 14 : 18; this.timer = 50; this.dx = 0; this.dy = 0; 
+                this.baseSpeed = this.isBird ? 1.5 : 0.5; this.facing = 1; this.animFrame = 0;
+            }
+            update() {
+                this.timer--; this.animFrame++;
+                if (this.timer <= 0) {
+                    if (this.dx === 0) {
+                        this.timer = Math.floor(Math.random() * 120) + 40;
+                        let angle = Math.random() * Math.PI * 2;
+                        this.dx = Math.cos(angle) * this.baseSpeed; this.dy = Math.sin(angle) * this.baseSpeed * 0.7; 
+                        this.facing = this.dx > 0 ? 1 : -1;
+                    } else { this.timer = Math.floor(Math.random() * 60) + 30; this.dx = 0; this.dy = 0; }
+                }
+                if (this.dx !== 0) {
+                    this.x += this.dx; this.y += this.dy;
+                    if (this.x < 20 || this.x > canvas.width - 20) { this.dx *= -1; this.facing *= -1; }
+                    if (this.y < 20 || this.y > canvas.height - 20) this.dy *= -1;
+                }
+            }
+            draw() {
+                let step = 4; let color = this.isBird ? '#2563eb' : '#dc2626'; let sColor = this.isBird ? '#1e3a8a' : '#7f1d1d';
+                if (this.isBird) {
+                    let flap = Math.sin(this.animFrame * 0.3) * 4;
+                    for(let i = -4; i <= 4; i += step) { for(let j = -3; j <= 3; j += step) drawCross(ctx, this.x+i, this.y+j, 3, color, 1.5); }
+                    for(let i = -this.size; i <= -6; i += step) drawCross(ctx, this.x + i*this.facing, this.y + flap*(Math.abs(i)/this.size), 3, sColor, 1.2);
+                    for(let i = 6; i <= this.size; i += step) drawCross(ctx, this.x + i*this.facing, this.y + flap*(Math.abs(i)/this.size), 3, sColor, 1.2);
+                } else {
+                    let bounce = this.dx !== 0 ? Math.sin(this.animFrame * 0.3) * 2 : 0;
+                    for(let i = -this.size/2; i <= this.size/2; i += step) {
+                        for(let j = -this.size/3; j <= this.size/3; j += step) { if (Math.random() > 0.3) drawCross(ctx, this.x+i, this.y+j+bounce, 3.5, color, 1.5); }
+                    }
+                    let legAnim = this.dx !== 0 ? Math.sin(this.animFrame * 0.4) * 3 : 0;
+                    drawCross(ctx, this.x - 4 + legAnim, this.y + this.size/3 + 3, 2, sColor); drawCross(ctx, this.x + 4 - legAnim, this.y + this.size/3 + 3, 2, sColor);
+                }
+            }
+        }
+
+        class Fence {
+            constructor(x, y) { this.x = x; this.y = y; this.radius = 65; this.progress = 0; }
+            draw() {
+                if (this.progress < 1) this.progress += 0.05;
+                let r = this.radius * this.progress;
+                ctx.strokeStyle = `rgba(10, 68, 255, ${0.4 + Math.sin(state.frame*0.1)*0.2})`; ctx.lineWidth = 1.5; ctx.setLineDash([4, 6]);
+                ctx.beginPath(); ctx.arc(this.x, this.y, r, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+                ctx.fillStyle = 'rgba(10, 68, 255, 0.03)'; ctx.fill();
+                drawCross(ctx, this.x, this.y, 8, 'var(--tech-blue)', 2);
+            }
+        }
+
+        function updateUI() {
+            let pCount = state.entities.filter(e => e instanceof Plant).length;
+            let aCount = state.entities.filter(e => e instanceof Animal).length;
+            let cov = Math.min(100, Math.round(pCount * 4.5)); 
+            let sandLvl = cov > 70 ? 'LOW' : cov > 35 ? 'MED' : 'HIGH';
+            
+            document.getElementById('statVeg').textContent = cov + '%';
+            document.getElementById('statFunds').textContent = Math.floor(state.funds) + ' ₮';
+            document.getElementById('statSand').textContent = sandLvl;
+            document.getElementById('statPop').textContent = aCount;
+            document.getElementById('statSand').parentElement.className = 'stat-item ' + (sandLvl === 'HIGH' ? 'danger' : '');
+            
+            return { cov, aCount };
+        }
+
+        function initRegion(regionKey) {
+            state.region = regionKey; state.entities = []; state.fences = []; 
+            document.querySelector('[data-weather="clear"]').click();
+            document.querySelector('[data-season="spring"]').click();
+            document.getElementById('infoContent').innerHTML = '等待链路接入...';
+            
+            for(let i = 0; i < 4; i++) state.entities.push(new Plant(Math.random()*(canvas.width-100)+50, Math.random()*(canvas.height-100)+50, Math.random()>0.5?'tree':'grass', true));
+            for(let i = 0; i < 1; i++) state.entities.push(new Animal()); // 开局保底一只动物
+            
+            const rName = document.getElementById('regionSelect').options[document.getElementById('regionSelect').selectedIndex].text;
+            document.getElementById('hudRegion').textContent = `TARGET: ${rName.split('(')[0]}`;
+            setTimeout(()=>{
+                systemLog(`> SATELLITE LINK ESTABLISHED.\n> 目标锁定: ${rName}\n> ${regionDB[regionKey].desc}\n> 建议立即开展绿化作业。`);
+                generateSatelliteMap(); updateUI();
+            }, 500);
+        }
+
+        document.getElementById('regionSelect').addEventListener('change', (e) => initRegion(e.target.value));
+
+        function drawWeather() {
+            if (state.particles.length === 0) return;
+            let color = '#60a5fa'; // default rain
+            if (state.weather === 'sandstorm') color = '#d97706';
+            if (state.weather === 'blizzard') color = '#ffffff';
+            
+            ctx.fillStyle = color; ctx.strokeStyle = color;
+            
+            state.particles.forEach(p => {
+                if (state.weather === 'sandstorm') {
+                    ctx.globalAlpha = 0.6; drawCross(ctx, p.x, p.y, p.size, color, 1);
+                } else if (state.weather === 'blizzard') {
+                    ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
+                } else {
+                    ctx.globalAlpha = 0.5; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 0.5, p.y + p.size); ctx.stroke(); 
+                }
+                p.x += p.speedX; p.y += p.speedY;
+                if (p.y > canvas.height) { p.y = -5; p.x = Math.random() * canvas.width; }
+                if (p.x > canvas.width) p.x = 0; else if (p.x < 0) p.x = canvas.width;
+            });
+            ctx.globalAlpha = 1;
+            
+            if (state.weather === 'sandstorm') { ctx.fillStyle = 'rgba(217, 119, 6, 0.18)'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+            else if (state.weather === 'blizzard') { ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+            else if (state.weather === 'rain') { ctx.fillStyle = 'rgba(96, 165, 250, 0.05)'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+        }
+
+        function createParticles() {
+            state.particles = []; 
+            let count = state.weather === 'sandstorm' ? 200 : state.weather === 'blizzard' ? 250 : state.weather === 'rain' ? 150 : 0;
+            for(let i = 0; i < count; i++) {
+                let p = { x: Math.random() * canvas.width, y: Math.random() * canvas.height };
+                if (state.weather === 'sandstorm') { p.speedX = Math.random()*10+5; p.speedY = Math.random()*2-0.5; p.size = Math.random()*4+2; } 
+                else if (state.weather === 'blizzard') { p.speedX = Math.random()*8+4; p.speedY = Math.random()*8+4; p.size = Math.random()*2+1; }
+                else { p.speedX = Math.random()-0.5; p.speedY = Math.random()*8+6; p.size = Math.random()*8+4; } 
+                state.particles.push(p);
+            }
+        }
+
+        // ======= 主渲染循环 =======
+        function animate() {
+            state.frame++;
+            
+            if (mapCanvas.width > 0) ctx.drawImage(mapCanvas, 0, 0);
+
+            // 局部绿洲光环
+            state.entities.forEach(ent => {
+                if (ent instanceof Plant && ent.progress > 0.4 && ent.hp > ent.maxHp*0.3 && state.season !== 'winter') {
+                    let r = ent.category === 'tree' ? 50 : 25;
+                    let grad = ctx.createRadialGradient(ent.x, ent.y, 0, ent.x, ent.y, r);
+                    let gc = state.season === 'autumn' ? '217, 119, 6' : '16, 185, 129';
+                    grad.addColorStop(0, `rgba(${gc}, 0.15)`); grad.addColorStop(1, `rgba(${gc}, 0)`);
+                    ctx.fillStyle = grad; ctx.fillRect(ent.x - r, ent.y - r, r*2, r*2);
+                }
+            });
+            
+            // 经纬网格线
+            ctx.strokeStyle = 'rgba(10, 68, 255, 0.06)'; ctx.lineWidth = 1; let grid = 50;
+            for(let i = 0; i < canvas.width; i += grid) { ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,canvas.height); ctx.stroke(); }
+            for(let i = 0; i < canvas.height; i += grid) { ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(canvas.width,i); ctx.stroke(); }
+
+            state.entities.forEach(entity => { if(entity.update) entity.update(); });
+            state.entities = state.entities.filter(e => !(e instanceof Plant) || e.hp > 0); 
+
+            state.entities.sort((a, b) => a.y - b.y);
+            state.fences.forEach(f => f.draw());
+            state.entities.forEach(entity => entity.draw());
+            
+            drawWeather();
+
+            // 经济与繁衍系统 (每秒执行)
+            if (state.frame % 60 === 0) {
+                let pCount = state.entities.filter(e => e instanceof Plant).length;
+                state.funds += (pCount * 0.5); // 资金产出
+                
+                let stats = updateUI();
+                
+                // 动态引流野生动物逻辑
+                let maxAnimals = Math.floor(stats.cov / 15) + 1; // 覆盖率每提升15%，承载力加1
+                if (stats.aCount < maxAnimals && Math.random() < 0.3) {
+                    let newAnimal = new Animal();
+                    state.entities.push(newAnimal);
+                    let aName = wikiDB[newAnimal.speciesId]?.title.split(' ')[0] || "野生动物";
+                    systemLog(`> [生态繁荣] 植被覆盖率上升，成功吸引了 [${aName}] 迁徙至此栖息！`);
+                }
+                
+                // 随机灾害体验
+                if (Math.random() < 0.02 && state.weather === 'clear') {
+                    let isWinter = state.season === 'winter';
+                    document.querySelector(isWinter ? '[data-weather="blizzard"]' : '[data-weather="sandstorm"]').click();
+                    systemLog(isWinter ? `> [CRITICAL] 监测到寒流暴雪！\n> 未受护盾保护的植物将会严重冻伤！` : `> [WARNING] 监测到沙尘暴过境！\n> 未受护盾保护的植物生命值将下降！`);
+                    setTimeout(() => { document.querySelector('[data-weather="clear"]').click(); systemLog(`> 极端天气已过境，天气恢复晴朗。`); }, 10000);
+                }
+            }
+            
+            requestAnimationFrame(animate);
+        }
+
+        // ======= 交互逻辑 =======
+        document.getElementById('cover').addEventListener('click', function() {
+            this.classList.add('open'); 
+            setTimeout(() => { resizeCanvas(); animate(); initRegion('keerqin'); }, 600);
+        });
+
+        const modalOverlay = document.getElementById('detailModal');
+        document.getElementById('closeModal').addEventListener('click', () => modalOverlay.classList.remove('active'));
+
+        document.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                if (e.target.classList.contains('modal-close')) return;
+                let t = e.target.closest('button');
+                t.parentElement.querySelectorAll('button').forEach(s => s.classList.remove('active')); t.classList.add('active');
+
+                if(t.dataset.season) {
+                    state.season = t.dataset.season; generateSatelliteMap(); 
+                    let sName = {spring:'SPRING', summer:'SUMMER', autumn:'AUTUMN', winter:'WINTER'}[state.season];
+                    document.getElementById('hudSeason').textContent = `SEASON: ${sName}`;
+                    if(state.weather === 'blizzard' && state.season !== 'winter') document.querySelector('[data-weather="clear"]').click();
+                    systemLog(`> 季节演替: 已进入 ${t.innerText.split(' ')[0]}`);
+                }
+
+                if(t.dataset.weather) {
+                    // 如果选暴雪但不是冬天，自动切冬天
+                    if (t.dataset.weather === 'blizzard' && state.season !== 'winter') {
+                        document.querySelector('[data-season="winter"]').click();
+                    }
+                    state.weather = t.dataset.weather; createParticles();
+                    let msg = { clear: "恢复晴朗。", sandstorm: "[危险] 沙尘暴来袭，植物正在受损！", rain: "执行人工降雨，加速植被恢复。", blizzard: "[极寒] 暴雪来袭，植物将快速冻伤！" };
+                    if(state.frame > 10 && !t.isAutoClick) systemLog(`> 气候干预: ${msg[state.weather]}`);
+                }
+
+                if(t.dataset.action) {
+                    state.action = t.dataset.action;
+                    let desc = { inspect: '点击实体提取数据库详细档案。', plant_grass: `部署草本植物 [-${COSTS.plant_grass} ₮]`, plant_tree: `部署木本植物 [-${COSTS.plant_tree} ₮]`, fence: `建立全息防护罩，免疫极端天气 [-${COSTS.fence} ₮]` };
+                    systemLog(`> 模块切换: ${state.action.toUpperCase()}\n> ${desc[state.action]}`);
+                }
+            });
+        });
+
+        function getHitEntity(x, y) {
+            for (let i = state.entities.length - 1; i >= 0; i--) {
+                let ent = state.entities[i];
+                let hitA = 20; let yC = ent.y;
+                if (ent instanceof Plant) { hitA = ent.category === 'tree' ? 25 : 15; yC = ent.y - ent.h/2; } 
+                else if (ent instanceof Animal) { hitA = ent.size; yC = ent.isBird ? ent.y : ent.y + ent.size/2; }
+                if (Math.hypot(ent.x - x, yC - y) < hitA) return { entity: ent, yC: yC, hitA: hitA };
+            } return null;
+        }
+
+        const floatTip = document.getElementById('floatTip');
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect(); const x = e.clientX - rect.left; const y = e.clientY - rect.top;
+            document.getElementById('hudCoords').textContent = `LAT: ${(43.5 + y*0.001).toFixed(3)}N  LON: ${(118.2 + x*0.001).toFixed(3)}E`;
+            
+            if (state.action === 'inspect') {
+                const hit = getHitEntity(x, y);
+                if (hit) {
+                    let hpInfo = hit.entity instanceof Plant ? ` [HP:${Math.ceil(hit.entity.hp)}]` : '';
+                    floatTip.textContent = (wikiDB[hit.entity.speciesId]?.title.split(' ')[0] || "未知实体") + hpInfo;
+                    floatTip.style.left = (e.clientX + 15) + 'px'; floatTip.style.top = (e.clientY - 15) + 'px';
+                    floatTip.classList.add('show');
+                } else { floatTip.classList.remove('show'); }
+            }
+        });
+        canvas.addEventListener('mouseleave', () => floatTip.classList.remove('show'));
+
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect(); const x = e.clientX - rect.left; const y = e.clientY - rect.top;
+            
+            if (state.action === 'inspect') {
+                const hit = getHitEntity(x, y);
+                if (hit) {
+                    const data = wikiDB[hit.entity.speciesId];
+                    if (data) {
+                        document.getElementById('modalTitle').innerText = data.title; 
+                        document.getElementById('modalDesc').innerText = data.detail; 
+                        document.getElementById('modalImage').innerText = data.ascii;
+                        
+                        let tagsHtml = data.tags.map(tag => `<span class="tag-pill">${tag}</span>`).join('');
+                        document.getElementById('modalTags').innerHTML = tagsHtml;
+                        
+                        ctx.strokeStyle = '#0a44ff'; ctx.lineWidth = 2; ctx.setLineDash([4,3]); ctx.beginPath(); ctx.arc(hit.entity.x, hit.yC, hit.hitA + 10, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+                        modalOverlay.classList.add('active');
+                    }
+                }
+            } else {
+                let cost = COSTS[state.action];
+                if (state.funds >= cost) {
+                    state.funds -= cost;
+                    if (state.action === 'plant_grass') state.entities.push(new Plant(x, y, 'grass'));
+                    else if (state.action === 'plant_tree') state.entities.push(new Plant(x, y, 'tree'));
+                    else if (state.action === 'fence') state.fences.push(new Fence(x, y));
+                    updateUI();
+                } else {
+                    systemLog(`> [ERROR] 资金不足！当前需要 ${cost} ₮。请等待现有植物产出收益。`);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
